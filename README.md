@@ -21,13 +21,21 @@ A foreground-service app that:
 
 ### Build
 
-Open `android/` in Android Studio, or build from CLI:
+**Option 1: GitHub Actions (no local tools needed)**
+Push to GitHub and the workflow builds the debug APK automatically. Download it from the Actions artifacts.
 
+**Option 2: Local command line (no Android Studio needed)**
 ```bash
 cd android
-./gradlew assembleDebug
+# One-time: install Android command-line tools and set ANDROID_HOME
+# Then:
+gradle assembleDebug
 # Install: adb install app/build/outputs/apk/debug/app-debug.apk
 ```
+
+**Option 3: Android Studio**
+Open `android/` in Android Studio and hit Run.
+
 
 ### Permissions Needed
 
