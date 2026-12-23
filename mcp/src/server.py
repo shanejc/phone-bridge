@@ -117,6 +117,39 @@ async def handle_list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="reply_to_notification",
+            description="Reply to a notification that supports inline replies (e.g., Messages, WhatsApp, Slack)",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Notification ID to reply to"},
+                    "message": {"type": "string", "description": "Reply message text"},
+                },
+                "required": ["id", "message"],
+            },
+        ),
+        Tool(
+            name="get_clipboard",
+            description="Read the current text from the phone clipboard",
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
+            name="set_clipboard",
+            description="Write text to the phone clipboard",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "description": "Text to put on clipboard"},
+                },
+                "required": ["text"],
+            },
+        ),
+        Tool(
+            name="get_location",
+            description="Get the phone's last known GPS/coarse location",
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
             name="get_device_info",
             description="Get phone battery, IP, and bridge status",
             inputSchema={"type": "object", "properties": {}},
@@ -170,6 +203,38 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
                 return [TextContent(type="text", text="Dismissed ✅")]
             else:
                 return [TextContent(type="text", text="Failed to dismiss ❌")]
+
+        elif name == "reply_to_notification":
+            result = await client.reply_to_notification(arguments["id"], arguments["message"])
+            if result.get("success"):
+                return [TextContent(type="text", text="Reply sent ✅")]
+            else:
+                return [TextContent(type="text", text="Failed to reply ❌ — notification may not support replies or was dismissed")]
+
+        elif name == "get_clipboard":
+            text = await client.get_clipboard()
+            if text is not None:
+                return [TextContent(type="text", text=f"Clipboard: {text}")]
+            else:
+                return [TextContent(type="text", text="Clipboard is empty or unavailable")]
+
+        elif name == "set_clipboard":
+            ok = await client.set_clipboard(arguments["text"])
+            return [TextContent(type="text", text="Clipboard set ✅" if ok else "Failed to set clipboard ❌")]
+
+        elif name == "get_location":
+            loc = await client.get_location()
+            if loc is not None:
+                lat = loc.get("latitude")
+                lon = loc.get("longitude")
+                acc = loc.get("accuracy")
+                provider = loc.get("provider", "unknown")
+                text = f"Location ({provider}): {lat}, {lon}"
+                if acc:
+                    text += f"\nAccuracy: ±{acc}m"
+                return [TextContent(type="text", text=text)]
+            else:
+                return [TextContent(type="text", text="No location available. Ensure location services are enabled and the app has location permission.")]
 
         elif name == "get_device_info":
             info = await client.get_device_info()

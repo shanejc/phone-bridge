@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         sb.append("Phone Bridge v0.1.0\n\n")
         sb.append("Notification access: ${if (isNotificationServiceEnabled()) "✅" else "❌"}\n")
         sb.append("SMS direct: ${if (hasSmsPermission()) "✅" else "intent fallback"}\n")
+        sb.append("Location: ${if (hasLocationPermission()) "✅" else "❌"}\n")
         sb.append("Phone state: ${if (hasPhoneStatePermission()) "✅" else "❌"}\n")
         sb.append("Bridge running: ${if (BridgeService.isRunning) "✅" else "❌"}\n")
         sb.append("\nHTTP: http://${BridgeService.getLocalIp()}:8745")
@@ -84,6 +85,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun hasSmsPermission(): Boolean {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun hasLocationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun hasPhoneStatePermission(): Boolean {
@@ -96,6 +102,10 @@ class MainActivity : AppCompatActivity() {
             perms.add(Manifest.permission.SEND_SMS)
             perms.add(Manifest.permission.RECEIVE_SMS)
             perms.add(Manifest.permission.READ_SMS)
+        }
+        if (!hasLocationPermission()) {
+            perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            perms.add(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
         if (!hasPhoneStatePermission()) {
             perms.add(Manifest.permission.READ_PHONE_STATE)

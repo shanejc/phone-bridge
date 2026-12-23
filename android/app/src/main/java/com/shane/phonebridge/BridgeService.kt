@@ -205,6 +205,17 @@ class BridgeService : Service() {
                             call.respond(mapOf("success" to ok))
                         }
                     }
+                    post("/notifications/reply") {
+                        val req = call.receive<Map<String, String>>()
+                        val notifId = req["id"]
+                        val message = req["message"]
+                        if (notifId == null || message == null) {
+                            call.respond(HttpStatusCode.BadRequest, mapOf("success" to false, "error" to "Missing id or message"))
+                        } else {
+                            val ok = NotificationService.replyToNotification(notifId, message)
+                            call.respond(mapOf("success" to ok))
+                        }
+                    }
                     get("/sms") {
                         val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 50
                         val number = call.request.queryParameters["number"]
@@ -224,6 +235,28 @@ class BridgeService : Service() {
                                 "message" to result.message
                             )
                         )
+                    }
+                    get("/clipboard") {
+                        val text = ClipboardUtils.getText(applicationContext)
+                        call.respond(mapOf("text" to text))
+                    }
+                    post("/clipboard") {
+                        val req = call.receive<Map<String, String>>()
+                        val text = req["text"]
+                        if (text == null) {
+                            call.respond(HttpStatusCode.BadRequest, mapOf("success" to false, "error" to "Missing text"))
+                        } else {
+                            val ok = ClipboardUtils.setText(applicationContext, text)
+                            call.respond(mapOf("success" to ok))
+                        }
+                    }
+                    get("/location") {
+                        val loc = LocationUtils.getLastLocation(applicationContext)
+                        if (loc != null) {
+                            call.respond(loc)
+                        } else {
+                            call.respond(HttpStatusCode.NotFound, mapOf("error" to "No location available"))
+                        }
                     }
                     get("/device") {
                         val battery = BatteryUtils.getLevel(applicationContext)

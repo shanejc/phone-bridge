@@ -1,5 +1,7 @@
 package com.shane.phonebridge
 
+import android.app.PendingIntent
+import android.app.RemoteInput
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import kotlinx.serialization.Serializable
@@ -15,7 +17,14 @@ data class PhoneNotification(
     val postTime: Long,
     val isOngoing: Boolean = false,
     val isClearable: Boolean = true,
-    val actions: List<String> = emptyList()
+    val actions: List<NotificationAction> = emptyList()
+)
+
+@Serializable
+data class NotificationAction(
+    val title: String,
+    val isReply: Boolean = false,
+    val remoteInputLabel: String? = null
 )
 
 class NotificationService : NotificationListenerService() {
@@ -26,6 +35,8 @@ class NotificationService : NotificationListenerService() {
 
         // Map notification ID -> StatusBarNotification key for dismissal
         private val _notificationKeys = mutableMapOf<String, String>()
+        // Map notification ID -> list of actions with RemoteInput for replies
+        private val _notificationActions = mutableMapOf<String, List<Pair<String, NotificationAction>>>()
 
         fun dismissNotification(notifId: String): Boolean {
             val key = synchronized(_notificationKeys) { _notificationKeys[notifId] }
@@ -33,10 +44,46 @@ class NotificationService : NotificationListenerService() {
                 if (key != null) {
                     instance?.cancelNotification(key)
                     synchronized(_notificationKeys) { _notificationKeys.remove(notifId) }
+                    synchronized(_notificationActions) { _notificationActions.remove(notifId) }
                     true
                 } else {
                     false
                 }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        fun replyToNotification(notifId: String, message: String): Boolean {
+            val actions = synchronized(_notificationActions) { _notificationActions[notifId] }
+            if (actions == null) return false
+
+            val replyAction = actions.find { it.second.isReply }
+            if (replyAction == null) return false
+
+            return try {
+                val sbn = instance?.activeNotifications?.find {
+                    synchronized(_notificationKeys) { _notificationKeys[notifId] == it.key }
+                }
+                if (sbn == null) return false
+
+                val notificationAction = sbn.notification.actions?.find {
+                    it.title?.toString() == replyAction.first
+                }
+                if (notificationAction == null) return false
+
+                val remoteInputs = notificationAction.remoteInputs
+                if (remoteInputs == null || remoteInputs.isEmpty()) return false
+
+                val remoteInput = remoteInputs[0]
+                val replyIntent = Intent().apply {
+                    val bundle = android.os.Bundle()
+                    bundle.putCharSequence(remoteInput.resultKey, message)
+                    RemoteInput.addResultsToIntent(remoteInputs, this, bundle)
+                }
+
+                notificationAction.actionIntent.send(instance, 0, replyIntent)
+                true
             } catch (_: Exception) {
                 false
             }
@@ -66,9 +113,26 @@ class NotificationService : NotificationListenerService() {
             sbn.packageName
         }
 
+        // Parse actions and RemoteInputs
+        val actions = mutableListOf<Pair<String, NotificationAction>>()
+        sbn.notification.actions?.forEach { action ->
+            val remoteInputs = action.remoteInputs
+            val isReply = remoteInputs != null && remoteInputs.isNotEmpty()
+            val remoteInputLabel = if (isReply) remoteInputs!![0].label?.toString() else null
+            val actionTitle = action.title?.toString() ?: "Action"
+            actions.add(actionTitle to NotificationAction(
+                title = actionTitle,
+                isReply = isReply,
+                remoteInputLabel = remoteInputLabel
+            ))
+        }
+
         val notifId = "${sbn.packageName}_${sbn.id}_${sbn.postTime}"
         synchronized(_notificationKeys) {
             _notificationKeys[notifId] = sbn.key
+        }
+        synchronized(_notificationActions) {
+            _notificationActions[notifId] = actions
         }
 
         val notif = PhoneNotification(
@@ -80,14 +144,17 @@ class NotificationService : NotificationListenerService() {
             tickerText = ticker,
             postTime = sbn.postTime,
             isOngoing = sbn.isOngoing,
-            isClearable = sbn.isClearable
+            isClearable = sbn.isClearable,
+            actions = actions.map { it.second }
         )
 
         BridgeService.addNotification(notif)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        // Optionally track dismissed notifications
+        val notifId = "${sbn.packageName}_${sbn.id}_${sbn.postTime}"
+        synchronized(_notificationKeys) { _notificationKeys.remove(notifId) }
+        synchronized(_notificationActions) { _notificationActions.remove(notifId) }
     }
 
     override fun onListenerConnected() {

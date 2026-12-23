@@ -17,7 +17,7 @@ A foreground-service app that:
 - Captures **all notifications** via `NotificationListenerService`
 - Receives **SMS** via `BroadcastReceiver`
 - Serves a local HTTP API (port `8745`) + WebSocket for real-time events
-- Exposes endpoints for notifications, SMS, device info, and sending SMS
+- Exposes endpoints for notifications, SMS, device info, clipboard, location, and more
 
 ### Build
 
@@ -40,8 +40,9 @@ Open `android/` in Android Studio and hit Run.
 ### Permissions Needed
 
 1. **Notification Access** — Settings → Apps → Special access → Notification access → Phone Bridge
-2. **SMS** — granted at runtime via the app
-3. **Phone State** — granted at runtime via the app
+2. **SMS** — granted at runtime via the app (Samsung devices may block this; intent fallback is used)
+3. **Location** — granted at runtime via the app (optional)
+4. **Phone State** — granted at runtime via the app
 
 The app runs as a foreground service with a persistent notification.
 
@@ -64,8 +65,13 @@ Exposes phone capabilities as MCP tools:
 | Tool | Description |
 |------|-------------|
 | `get_notifications` | Recent notifications from phone |
+| `dismiss_notification` | Clear a notification from the shade |
+| `reply_to_notification` | Inline reply to a message notification |
 | `get_sms` | Recent SMS messages |
-| `send_sms` | Send an SMS |
+| `send_sms` | Send an SMS (direct or intent fallback) |
+| `get_clipboard` | Read phone clipboard text |
+| `set_clipboard` | Write text to phone clipboard |
+| `get_location` | Last known GPS/coarse location |
 | `get_device_info` | Battery, IP, bridge status |
 
 ### Run
@@ -106,10 +112,10 @@ Recommended: put both phone and Pi on the same Tailscale network, then use the T
 
 ## TODO / Future
 
-- [ ] Call state tracking (via `PhoneStateListener`)
-- [ ] Notification actions (reply, dismiss)
+- [x] Call state tracking (via `PhoneStateListener`)
+- [x] Notification actions (reply, dismiss)
+- [x] Clipboard sync
 - [ ] MMS support
-- [ ] Clipboard sync
 - [ ] App launcher / intent firing
 - [ ] Screenshot / screen capture (MediaProjection)
 - [ ] Biometric lock for sensitive endpoints

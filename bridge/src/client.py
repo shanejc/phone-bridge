@@ -109,6 +109,34 @@ class PhoneBridgeClient:
             ) as r:
                 return await r.json()
 
+    async def reply_to_notification(self, notif_id: str, message: str) -> dict:
+        payload = {"id": notif_id, "message": message}
+        async with aiohttp.ClientSession() as s:
+            async with s.post(
+                f"{self.base_url}/api/v1/notifications/reply", json=payload
+            ) as r:
+                return await r.json()
+
+    async def get_clipboard(self) -> Optional[str]:
+        async with aiohttp.ClientSession() as s:
+            async with s.get(f"{self.base_url}/api/v1/clipboard") as r:
+                data = await r.json()
+                return data.get("text")
+
+    async def set_clipboard(self, text: str) -> bool:
+        payload = {"text": text}
+        async with aiohttp.ClientSession() as s:
+            async with s.post(f"{self.base_url}/api/v1/clipboard", json=payload) as r:
+                data = await r.json()
+                return data.get("success", False)
+
+    async def get_location(self) -> Optional[dict]:
+        async with aiohttp.ClientSession() as s:
+            async with s.get(f"{self.base_url}/api/v1/location") as r:
+                if r.status == 404:
+                    return None
+                return await r.json()
+
     async def stream_notifications(self, callback):
         """WebSocket stream of real-time events from phone."""
         async with aiohttp.ClientSession() as s:
