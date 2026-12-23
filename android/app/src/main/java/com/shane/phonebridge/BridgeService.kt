@@ -22,19 +22,18 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
 import io.ktor.server.websocket.webSocket
-import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
-import io.ktor.websocket.close
+import io.ktor.websocket.readText
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 
 class BridgeService : Service() {
@@ -46,7 +45,7 @@ class BridgeService : Service() {
         private val _notifications = mutableListOf<PhoneNotification>()
         private val _smsMessages = mutableListOf<SmsMessage>()
         private val _calls = mutableListOf<CallEvent>()
-        private val clients = ConcurrentHashMap.newKeySet<io.ktor.websocket.DefaultWebSocketServerSession>()
+        private val clients = ConcurrentHashMap.newKeySet<DefaultWebSocketServerSession>()
 
         fun addNotification(n: PhoneNotification) {
             synchronized(_notifications) {
@@ -91,7 +90,7 @@ class BridgeService : Service() {
         }
 
         private fun broadcast(json: String) {
-            val dead = mutableListOf<io.ktor.websocket.DefaultWebSocketServerSession>()
+            val dead = mutableListOf<DefaultWebSocketServerSession>()
             clients.forEach { session ->
                 try {
                     session.launch {
@@ -101,7 +100,7 @@ class BridgeService : Service() {
                     dead.add(session)
                 }
             }
-            clients.removeAll(dead)
+            clients.removeAll(dead.toSet())
         }
 
         fun getLocalIp(): String {
@@ -113,8 +112,6 @@ class BridgeService : Service() {
 
         private var appContext: Context? = null
     }
-
-    private var server: io.ktor.server.engine.ApplicationEngine? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -132,7 +129,6 @@ class BridgeService : Service() {
 
     override fun onDestroy() {
         isRunning = false
-        server?.stop(1, 1)
         super.onDestroy()
     }
 
@@ -156,7 +152,7 @@ class BridgeService : Service() {
     }
 
     private fun startServer() {
-        server = embeddedServer(Netty, port = 8745) {
+        embeddedServer(Netty, port = 8745) {
             install(ContentNegotiation) { json() }
             install(WebSockets) {
                 pingPeriod = 15.seconds
