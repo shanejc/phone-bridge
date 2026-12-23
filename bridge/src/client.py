@@ -101,6 +101,14 @@ class PhoneBridgeClient:
                 data = await r.json()
                 return DeviceInfo(**data)
 
+    async def dismiss_notification(self, notif_id: str) -> dict:
+        payload = {"id": notif_id}
+        async with aiohttp.ClientSession() as s:
+            async with s.post(
+                f"{self.base_url}/api/v1/notifications/dismiss", json=payload
+            ) as r:
+                return await r.json()
+
     async def stream_notifications(self, callback):
         """WebSocket stream of real-time events from phone."""
         async with aiohttp.ClientSession() as s:

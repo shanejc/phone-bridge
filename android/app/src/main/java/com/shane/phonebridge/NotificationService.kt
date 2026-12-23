@@ -2,7 +2,6 @@ package com.shane.phonebridge
 
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -21,6 +20,39 @@ data class PhoneNotification(
 
 class NotificationService : NotificationListenerService() {
 
+    companion object {
+        var instance: NotificationService? = null
+            private set
+
+        // Map notification ID -> StatusBarNotification key for dismissal
+        private val _notificationKeys = mutableMapOf<String, String>()
+
+        fun dismissNotification(notifId: String): Boolean {
+            val key = synchronized(_notificationKeys) { _notificationKeys[notifId] }
+            return try {
+                if (key != null) {
+                    instance?.cancelNotification(key)
+                    synchronized(_notificationKeys) { _notificationKeys.remove(notifId) }
+                    true
+                } else {
+                    false
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
+    override fun onDestroy() {
+        instance = null
+        super.onDestroy()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val extras = sbn.notification.extras
         val title = extras.getString("android.title")
@@ -34,8 +66,13 @@ class NotificationService : NotificationListenerService() {
             sbn.packageName
         }
 
+        val notifId = "${sbn.packageName}_${sbn.id}_${sbn.postTime}"
+        synchronized(_notificationKeys) {
+            _notificationKeys[notifId] = sbn.key
+        }
+
         val notif = PhoneNotification(
-            id = "${sbn.packageName}_${sbn.id}_${sbn.postTime}",
+            id = notifId,
             packageName = sbn.packageName,
             appName = appName,
             title = title,
@@ -55,7 +92,6 @@ class NotificationService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        // Optionally push existing active notifications
         activeNotifications?.forEach { onNotificationPosted(it) }
     }
 }

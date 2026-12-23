@@ -106,6 +106,17 @@ async def handle_list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="dismiss_notification",
+            description="Dismiss/clear a notification from the phone",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Notification ID to dismiss"},
+                },
+                "required": ["id"],
+            },
+        ),
+        Tool(
             name="get_device_info",
             description="Get phone battery, IP, and bridge status",
             inputSchema={"type": "object", "properties": {}},
@@ -152,6 +163,13 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
             else:
                 text = f"Failed ❌\n{message}"
             return [TextContent(type="text", text=text)]
+
+        elif name == "dismiss_notification":
+            result = await client.dismiss_notification(arguments["id"])
+            if result.get("success"):
+                return [TextContent(type="text", text="Dismissed ✅")]
+            else:
+                return [TextContent(type="text", text="Failed to dismiss ❌")]
 
         elif name == "get_device_info":
             info = await client.get_device_info()

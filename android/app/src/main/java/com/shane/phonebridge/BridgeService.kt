@@ -195,6 +195,16 @@ class BridgeService : Service() {
                         val app = call.request.queryParameters["app"]
                         call.respond(getNotifications(limit, app))
                     }
+                    post("/notifications/dismiss") {
+                        val req = call.receive<Map<String, String>>()
+                        val notifId = req["id"]
+                        if (notifId == null) {
+                            call.respond(HttpStatusCode.BadRequest, mapOf("success" to false, "error" to "Missing id"))
+                        } else {
+                            val ok = NotificationService.dismissNotification(notifId)
+                            call.respond(mapOf("success" to ok))
+                        }
+                    }
                     get("/sms") {
                         val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 50
                         val number = call.request.queryParameters["number"]
