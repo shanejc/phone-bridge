@@ -251,7 +251,7 @@ class BridgeService : Service() {
                         }
                     }
                     get("/location") {
-                        val loc = LocationUtils.getLastLocation(applicationContext)
+                        val loc = LocationUtils.getLocation(applicationContext)
                         if (loc != null) {
                             call.respond(loc)
                         } else {
