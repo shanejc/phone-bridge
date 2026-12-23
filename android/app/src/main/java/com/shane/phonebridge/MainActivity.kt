@@ -27,11 +27,19 @@ class MainActivity : AppCompatActivity() {
         val statusText = findViewById<TextView>(R.id.statusText)
         val startBtn = findViewById<Button>(R.id.startBtn)
         val notifPermBtn = findViewById<Button>(R.id.notifPermBtn)
+        val appSettingsBtn = findViewById<Button>(R.id.appSettingsBtn)
 
         updateStatus(statusText)
 
         notifPermBtn.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        appSettingsBtn.setOnClickListener {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = android.net.Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
         }
 
         startBtn.setOnClickListener {
@@ -52,6 +60,23 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateStatus(findViewById(R.id.statusText))
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PERMISSIONS_REQUEST_CODE) {
+            val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            if (allGranted) {
+                Toast.makeText(this, "Permissions granted — tap Start Bridge", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Some permissions denied — use App Settings button", Toast.LENGTH_LONG).show()
+            }
+            updateStatus(findViewById(R.id.statusText))
+        }
     }
 
     private fun updateStatus(tv: TextView) {
@@ -90,7 +115,9 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        ActivityCompat.requestPermissions(this, perms.toTypedArray(), PERMISSIONS_REQUEST_CODE)
+        if (perms.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, perms.toTypedArray(), PERMISSIONS_REQUEST_CODE)
+        }
     }
 
     private fun isNotificationServiceEnabled(): Boolean {
