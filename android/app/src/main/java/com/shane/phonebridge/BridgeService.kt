@@ -6,10 +6,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.net.wifi.WifiManager
 import android.os.IBinder
-import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
+import java.net.NetworkInterface
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
@@ -105,8 +104,17 @@ class BridgeService : Service() {
 
         fun getLocalIp(): String {
             return try {
-                val wm = appContext?.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                Formatter.formatIpAddress(wm?.connectionInfo?.ipAddress ?: 0)
+                val interfaces = NetworkInterface.getNetworkInterfaces()
+                for (intf in interfaces) {
+                    if (intf.isLoopback || !intf.isUp) continue
+                    for (addr in intf.inetAddresses) {
+                        val host = addr.hostAddress
+                        if (host != null && !host.contains(":")) {
+                            return host
+                        }
+                    }
+                }
+                "0.0.0.0"
             } catch (_: Exception) { "0.0.0.0" }
         }
 
