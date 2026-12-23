@@ -104,9 +104,28 @@ class BridgeService : Service() {
 
         fun getLocalIp(): String {
             return try {
-                val interfaces = NetworkInterface.getNetworkInterfaces()
+                val interfaces = NetworkInterface.getNetworkInterfaces().toList()
+                // Prefer WiFi interfaces, skip cellular
+                val wifiNames = setOf("wlan0", "wlan1", "eth0", "eth1", "ap0")
+                val cellularNames = setOf("rmnet", "ccmni", "v4-rmnet", "clat", "p2p")
+
+                // First pass: prefer known WiFi interface names
                 for (intf in interfaces) {
-                    if (intf.isLoopback || !intf.isUp) continue
+                    if (!intf.isUp || intf.isLoopback) continue
+                    if (wifiNames.any { intf.name.startsWith(it) }) {
+                        for (addr in intf.inetAddresses) {
+                            val host = addr.hostAddress
+                            if (host != null && !host.contains(":")) {
+                                return host
+                            }
+                        }
+                    }
+                }
+
+                // Second pass: any non-cellular, non-loopback IPv4
+                for (intf in interfaces) {
+                    if (!intf.isUp || intf.isLoopback) continue
+                    if (cellularNames.any { intf.name.startsWith(it) }) continue
                     for (addr in intf.inetAddresses) {
                         val host = addr.hostAddress
                         if (host != null && !host.contains(":")) {
