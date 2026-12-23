@@ -179,12 +179,14 @@ class BridgeService : Service() {
                     }
                     post("/sms/send") {
                         val req = call.receive<SmsSendRequest>()
-                        val sent = SmsUtils.sendSms(applicationContext, req.number, req.body)
-                        if (sent) {
-                            call.respond(mapOf("success" to true))
-                        } else {
-                            call.respond(HttpStatusCode.InternalServerError, mapOf("success" to false))
-                        }
+                        val result = SmsUtils.sendSms(applicationContext, req.number, req.body)
+                        call.respond(
+                            mapOf(
+                                "success" to result.success,
+                                "method" to result.method,
+                                "message" to result.message
+                            )
+                        )
                     }
                     get("/device") {
                         val battery = BatteryUtils.getLevel(applicationContext)

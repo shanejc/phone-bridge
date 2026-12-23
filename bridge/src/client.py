@@ -87,14 +87,13 @@ class PhoneBridgeClient:
                 data = await r.json()
                 return [SmsMessage(**m) for m in data]
 
-    async def send_sms(self, number: str, body: str) -> bool:
+    async def send_sms(self, number: str, body: str) -> dict:
         payload = {"number": number, "body": body}
         async with aiohttp.ClientSession() as s:
             async with s.post(
                 f"{self.base_url}/api/v1/sms/send", json=payload
             ) as r:
-                data = await r.json()
-                return data.get("success", False)
+                return await r.json()
 
     async def get_device_info(self) -> DeviceInfo:
         async with aiohttp.ClientSession() as s:

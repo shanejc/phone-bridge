@@ -141,8 +141,17 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
             return [TextContent(type="text", text="\n\n".join(lines) if lines else "No SMS messages")]
 
         elif name == "send_sms":
-            ok = await client.send_sms(arguments["number"], arguments["body"])
-            return [TextContent(type="text", text="Sent ✅" if ok else "Failed ❌")]
+            result = await client.send_sms(arguments["number"], arguments["body"])
+            method = result.get("method", "unknown")
+            message = result.get("message", "")
+            if result.get("success"):
+                if method == "intent":
+                    text = f"Opened SMS app — tap send to confirm.\n{message}"
+                else:
+                    text = f"Sent ✅ ({method})\n{message}"
+            else:
+                text = f"Failed ❌\n{message}"
+            return [TextContent(type="text", text=text)]
 
         elif name == "get_device_info":
             info = await client.get_device_info()

@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.TextUtils
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
@@ -43,14 +42,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         startBtn.setOnClickListener {
-            if (!hasRequiredPermissions()) {
-                requestPermissions()
-                return@setOnClickListener
-            }
+            // Only notification access is truly required
             if (!isNotificationServiceEnabled()) {
                 Toast.makeText(this, "Grant notification access first", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            // Request optional permissions but don't block
+            requestOptionalPermissions()
             startBridgeService()
             updateStatus(statusText)
             Toast.makeText(this, "Bridge started", Toast.LENGTH_SHORT).show()
@@ -69,12 +67,6 @@ class MainActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == PERMISSIONS_REQUEST_CODE) {
-            val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
-            if (allGranted) {
-                Toast.makeText(this, "Permissions granted — tap Start Bridge", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Some permissions denied — use App Settings button", Toast.LENGTH_LONG).show()
-            }
             updateStatus(findViewById(R.id.statusText))
         }
     }
@@ -83,15 +75,11 @@ class MainActivity : AppCompatActivity() {
         val sb = StringBuilder()
         sb.append("Phone Bridge v0.1.0\n\n")
         sb.append("Notification access: ${if (isNotificationServiceEnabled()) "✅" else "❌"}\n")
-        sb.append("SMS permission: ${if (hasSmsPermission()) "✅" else "❌"}\n")
+        sb.append("SMS direct: ${if (hasSmsPermission()) "✅" else "intent fallback"}\n")
         sb.append("Phone state: ${if (hasPhoneStatePermission()) "✅" else "❌"}\n")
         sb.append("Bridge running: ${if (BridgeService.isRunning) "✅" else "❌"}\n")
         sb.append("\nHTTP: http://${BridgeService.getLocalIp()}:8745")
         tv.text = sb.toString()
-    }
-
-    private fun hasRequiredPermissions(): Boolean {
-        return hasSmsPermission() && hasPhoneStatePermission()
     }
 
     private fun hasSmsPermission(): Boolean {
@@ -102,7 +90,7 @@ class MainActivity : AppCompatActivity() {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
     }
 
-    private fun requestPermissions() {
+    private fun requestOptionalPermissions() {
         val perms = mutableListOf<String>()
         if (!hasSmsPermission()) {
             perms.add(Manifest.permission.SEND_SMS)
